@@ -1,0 +1,1413 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Brésil — Planificateur de Trip 2025</title>
+    <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
+    <link href="https://fonts.googleapis.com/css2?family=Playfair+Display:wght@400;700&family=DM+Sans:wght@400;500;700&display=swap" rel="stylesheet">
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+
+        body {
+            font-family: 'DM Sans', sans-serif;
+            background: linear-gradient(135deg, #0a0f0d 0%, #1a2418 100%);
+            color: #f4f1e8;
+            min-height: 100vh;
+        }
+
+        .container {
+            max-width: 1800px;
+            margin: 0 auto;
+            padding: 20px;
+        }
+
+        header {
+            text-align: center;
+            padding: 25px 20px 20px;
+            position: relative;
+        }
+
+        header::before {
+            content: '';
+            position: absolute;
+            top: 0;
+            left: 50%;
+            transform: translateX(-50%);
+            width: 80px;
+            height: 4px;
+            background: linear-gradient(90deg, #009c3b, #ffdf00, #002776);
+            border-radius: 2px;
+        }
+
+        h1 {
+            font-family: 'Playfair Display', serif;
+            font-size: clamp(1.8rem, 4vw, 2.8rem);
+            font-weight: 700;
+            letter-spacing: -0.02em;
+            margin-bottom: 8px;
+            background: linear-gradient(135deg, #f4f1e8 0%, #d4a574 100%);
+            -webkit-background-clip: text;
+            -webkit-text-fill-color: transparent;
+            background-clip: text;
+        }
+
+        .subtitle {
+            font-size: 1rem;
+            color: #8b9a8e;
+            font-weight: 400;
+        }
+
+        /* Top Section: Map + Sidebar */
+        .top-section {
+            display: grid;
+            grid-template-columns: 1fr 320px;
+            gap: 20px;
+            margin-bottom: 30px;
+        }
+
+        @media (max-width: 1100px) {
+            .top-section {
+                grid-template-columns: 1fr;
+            }
+        }
+
+        /* Map Container */
+        .map-container {
+            position: relative;
+            border-radius: 20px;
+            overflow: hidden;
+            box-shadow: 0 25px 80px rgba(0, 0, 0, 0.5);
+            border: 1px solid rgba(255,255,255,0.06);
+        }
+
+        #map {
+            height: 55vh;
+            min-height: 400px;
+            width: 100%;
+            background: #1a1f1c;
+        }
+
+        /* Map Legend */
+        .map-legend {
+            position: absolute;
+            bottom: 16px;
+            left: 16px;
+            background: rgba(26, 31, 28, 0.95);
+            backdrop-filter: blur(10px);
+            padding: 12px 16px;
+            border-radius: 10px;
+            z-index: 1000;
+            border: 1px solid rgba(255,255,255,0.1);
+            font-size: 0.8rem;
+        }
+
+        .legend-item {
+            display: flex;
+            align-items: center;
+            gap: 8px;
+            margin-bottom: 4px;
+        }
+
+        .legend-item:last-child {
+            margin-bottom: 0;
+        }
+
+        .legend-line {
+            width: 20px;
+            height: 3px;
+            border-radius: 2px;
+        }
+
+        .legend-dot {
+            width: 10px;
+            height: 10px;
+            border-radius: 50%;
+        }
+
+        /* Sidebar */
+        .sidebar {
+            display: flex;
+            flex-direction: column;
+            gap: 16px;
+        }
+
+        .panel {
+            background: linear-gradient(145deg, rgba(255,255,255,0.04) 0%, rgba(255,255,255,0.01) 100%);
+            border-radius: 16px;
+            border: 1px solid rgba(255,255,255,0.06);
+            overflow: hidden;
+        }
+
+        .panel-header {
+            padding: 14px 18px;
+            background: rgba(255,255,255,0.03);
+            border-bottom: 1px solid rgba(255,255,255,0.06);
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+        }
+
+        .panel-header h2 {
+            font-family: 'Playfair Display', serif;
+            font-size: 1rem;
+            font-weight: 600;
+        }
+
+        .panel-header .count {
+            background: rgba(0, 156, 59, 0.2);
+            color: #2ecc71;
+            padding: 3px 8px;
+            border-radius: 20px;
+            font-size: 0.7rem;
+            font-weight: 600;
+        }
+
+        .panel-content {
+            padding: 10px;
+        }
+
+        /* Stats Grid */
+        .stats-grid {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 10px;
+        }
+
+        .stat-box {
+            background: rgba(255,255,255,0.03);
+            border-radius: 10px;
+            padding: 12px;
+            text-align: center;
+        }
+
+        .stat-box .value {
+            font-family: 'Playfair Display', serif;
+            font-size: 1.4rem;
+            font-weight: 700;
+            color: #2ecc71;
+            margin-bottom: 2px;
+        }
+
+        .stat-box .label {
+            font-size: 0.65rem;
+            color: #6b7c6e;
+            text-transform: uppercase;
+            letter-spacing: 0.05em;
+        }
+
+        /* Links */
+        .link-item {
+            display: flex;
+            align-items: center;
+            gap: 10px;
+            padding: 10px 14px;
+            background: rgba(255,255,255,0.03);
+            border-radius: 8px;
+            margin-bottom: 6px;
+            text-decoration: none;
+            color: #f4f1e8;
+            transition: all 0.3s ease;
+            font-size: 0.85rem;
+        }
+
+        .link-item:hover {
+            background: rgba(46, 204, 113, 0.15);
+            transform: translateX(4px);
+        }
+
+        .link-item .icon {
+            font-size: 1.1rem;
+        }
+
+        .link-item .text {
+            flex: 1;
+        }
+
+        .link-item .text h4 {
+            font-size: 0.85rem;
+            font-weight: 600;
+        }
+
+        .link-item .text p {
+            font-size: 0.65rem;
+            color: #6b7c6e;
+        }
+
+        .link-item .arrow {
+            color: #2ecc71;
+        }
+
+        /* Section Title */
+        .section-title {
+            font-family: 'Playfair Display', serif;
+            font-size: 1.6rem;
+            margin-bottom: 20px;
+            display: flex;
+            align-items: center;
+            gap: 12px;
+        }
+
+        .section-title span {
+            color: #2ecc71;
+        }
+
+        .section-title .hint {
+            font-family: 'DM Sans', sans-serif;
+            font-size: 0.85rem;
+            color: #6b7c6e;
+            font-weight: 400;
+        }
+
+        /* Destination Cards Grid */
+        .cards-grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(280px, 1fr));
+            gap: 20px;
+            margin-bottom: 30px;
+        }
+
+        .destination-card {
+            background: linear-gradient(145deg, rgba(255,255,255,0.04) 0%, rgba(255,255,255,0.01) 100%);
+            border-radius: 20px;
+            overflow: hidden;
+            border: 2px solid transparent;
+            transition: all 0.4s cubic-bezier(0.4, 0, 0.2, 1);
+            cursor: pointer;
+        }
+
+        .destination-card:hover {
+            transform: translateY(-6px);
+            box-shadow: 0 20px 60px rgba(0,0,0,0.4);
+        }
+
+        .destination-card.selected {
+            border-color: rgba(0, 156, 59, 0.5);
+            box-shadow: 0 0 30px rgba(0, 156, 59, 0.15);
+        }
+
+        .destination-card.optional.selected {
+            border-color: rgba(230, 126, 34, 0.5);
+            box-shadow: 0 0 30px rgba(230, 126, 34, 0.15);
+        }
+
+        .destination-card.unselected {
+            opacity: 0.5;
+        }
+
+        .destination-card.unselected:hover {
+            opacity: 0.8;
+        }
+
+        .card-image {
+            position: relative;
+            height: 180px;
+            overflow: hidden;
+        }
+
+        .card-image img {
+            width: 100%;
+            height: 100%;
+            object-fit: cover;
+            transition: transform 0.5s ease;
+        }
+
+        .destination-card:hover .card-image img {
+            transform: scale(1.08);
+        }
+
+        .card-badge {
+            position: absolute;
+            top: 14px;
+            left: 14px;
+            width: 38px;
+            height: 38px;
+            border-radius: 10px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-weight: 700;
+            font-size: 1rem;
+            color: white;
+            box-shadow: 0 4px 15px rgba(0,0,0,0.3);
+        }
+
+        .badge-green {
+            background: linear-gradient(135deg, #009c3b, #006400);
+        }
+
+        .badge-orange {
+            background: linear-gradient(135deg, #e67e22, #d35400);
+        }
+
+        .card-checkbox {
+            position: absolute;
+            top: 14px;
+            right: 14px;
+            width: 32px;
+            height: 32px;
+            border-radius: 8px;
+            background: rgba(0,0,0,0.5);
+            backdrop-filter: blur(5px);
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            border: 2px solid rgba(255,255,255,0.3);
+            transition: all 0.3s ease;
+        }
+
+        .destination-card.selected .card-checkbox {
+            background: linear-gradient(135deg, #009c3b, #006400);
+            border-color: #009c3b;
+        }
+
+        .destination-card.optional.selected .card-checkbox {
+            background: linear-gradient(135deg, #e67e22, #d35400);
+            border-color: #e67e22;
+        }
+
+        .card-checkbox svg {
+            width: 18px;
+            height: 18px;
+            stroke: white;
+            stroke-width: 3;
+            fill: none;
+            opacity: 0;
+            transform: scale(0.5);
+            transition: all 0.2s ease;
+        }
+
+        .destination-card.selected .card-checkbox svg {
+            opacity: 1;
+            transform: scale(1);
+        }
+
+        .card-duration {
+            position: absolute;
+            bottom: 14px;
+            right: 14px;
+            background: rgba(0,0,0,0.7);
+            backdrop-filter: blur(10px);
+            padding: 5px 10px;
+            border-radius: 20px;
+            font-size: 0.7rem;
+            font-weight: 600;
+            color: #fff;
+        }
+
+        .card-content {
+            padding: 20px;
+        }
+
+        .card-content h3 {
+            font-family: 'Playfair Display', serif;
+            font-size: 1.3rem;
+            font-weight: 700;
+            margin-bottom: 6px;
+            color: #f4f1e8;
+        }
+
+        .card-content p {
+            font-size: 0.85rem;
+            color: #8b9a8e;
+            line-height: 1.5;
+            margin-bottom: 12px;
+        }
+
+        .card-highlights {
+            display: flex;
+            flex-wrap: wrap;
+            gap: 6px;
+        }
+
+        .highlight-tag {
+            background: rgba(255,255,255,0.06);
+            padding: 5px 10px;
+            border-radius: 20px;
+            font-size: 0.7rem;
+            color: #a8b5ab;
+        }
+
+        /* Fixed Card for Rio */
+        .destination-card.fixed {
+            cursor: default;
+        }
+
+        .destination-card.fixed .card-checkbox {
+            display: none;
+        }
+
+        .fixed-badge {
+            position: absolute;
+            bottom: 14px;
+            left: 14px;
+            background: rgba(0,0,0,0.7);
+            backdrop-filter: blur(10px);
+            padding: 5px 10px;
+            border-radius: 20px;
+            font-size: 0.65rem;
+            font-weight: 600;
+            color: #ffdf00;
+        }
+
+        /* Popup Styles */
+        .leaflet-popup-content-wrapper {
+            background: rgba(26, 31, 28, 0.98);
+            backdrop-filter: blur(10px);
+            color: #f4f1e8;
+            border-radius: 14px;
+            box-shadow: 0 15px 50px rgba(0,0,0,0.5);
+            border: 1px solid rgba(255,255,255,0.1);
+            padding: 0;
+            overflow: hidden;
+        }
+
+        .leaflet-popup-tip {
+            background: rgba(26, 31, 28, 0.98);
+        }
+
+        .leaflet-popup-content {
+            margin: 0;
+            font-family: 'DM Sans', sans-serif;
+            width: 240px !important;
+        }
+
+        .popup-image {
+            width: 100%;
+            height: 100px;
+            object-fit: cover;
+        }
+
+        .popup-body {
+            padding: 12px 14px;
+        }
+
+        .popup-title {
+            font-family: 'Playfair Display', serif;
+            font-size: 1rem;
+            font-weight: 700;
+            margin-bottom: 4px;
+            display: flex;
+            align-items: center;
+            gap: 8px;
+        }
+
+        .popup-order {
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            width: 22px;
+            height: 22px;
+            background: linear-gradient(135deg, #009c3b, #006400);
+            border-radius: 5px;
+            font-size: 0.7rem;
+            font-weight: 700;
+            color: white;
+        }
+
+        .popup-order.optional {
+            background: linear-gradient(135deg, #e67e22, #d35400);
+        }
+
+        .popup-desc {
+            font-size: 0.75rem;
+            color: #8b9a8e;
+            line-height: 1.4;
+        }
+
+        /* Reset Button */
+        .reset-btn {
+            width: 100%;
+            padding: 10px;
+            background: rgba(255,255,255,0.05);
+            border: 1px solid rgba(255,255,255,0.1);
+            border-radius: 8px;
+            color: #8b9a8e;
+            font-family: 'DM Sans', sans-serif;
+            font-size: 0.8rem;
+            cursor: pointer;
+            transition: all 0.3s ease;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            gap: 6px;
+            margin-top: 6px;
+        }
+
+        .reset-btn:hover {
+            background: rgba(231, 76, 60, 0.15);
+            border-color: rgba(231, 76, 60, 0.3);
+            color: #e74c3c;
+        }
+
+        /* Footer */
+        footer {
+            text-align: center;
+            padding: 20px;
+            color: #4a5a4c;
+            font-size: 0.8rem;
+            border-top: 1px solid rgba(255,255,255,0.05);
+        }
+
+        /* Timeline Styles */
+        .timeline-container {
+            background: linear-gradient(145deg, rgba(255,255,255,0.04) 0%, rgba(255,255,255,0.01) 100%);
+            border-radius: 20px;
+            border: 1px solid rgba(255,255,255,0.06);
+            padding: 24px;
+            margin-bottom: 30px;
+            overflow-x: auto;
+        }
+
+        .timeline {
+            min-width: 900px;
+        }
+
+        .timeline-header {
+            margin-bottom: 16px;
+        }
+
+        .day-markers {
+            display: flex;
+            border-bottom: 1px solid rgba(255,255,255,0.1);
+            padding-bottom: 10px;
+        }
+
+        .day-marker {
+            flex: 1;
+            text-align: center;
+            font-size: 0.7rem;
+            color: #6b7c6e;
+            position: relative;
+        }
+
+        .day-marker.highlight {
+            color: #2ecc71;
+            font-weight: 600;
+        }
+
+        .day-marker::after {
+            content: '';
+            position: absolute;
+            bottom: -10px;
+            left: 50%;
+            transform: translateX(-50%);
+            width: 1px;
+            height: 6px;
+            background: rgba(255,255,255,0.2);
+        }
+
+        .timeline-content {
+            display: flex;
+            flex-direction: column;
+            gap: 8px;
+        }
+
+        .timeline-row {
+            display: flex;
+            align-items: center;
+            height: 50px;
+        }
+
+        .timeline-bar {
+            height: 40px;
+            border-radius: 10px;
+            display: flex;
+            align-items: center;
+            padding: 0 14px;
+            font-size: 0.8rem;
+            font-weight: 600;
+            color: white;
+            position: relative;
+            box-shadow: 0 4px 15px rgba(0,0,0,0.2);
+        }
+
+        .timeline-bar.rio {
+            background: linear-gradient(135deg, #3498db, #2980b9);
+        }
+
+        .timeline-bar.manaus {
+            background: linear-gradient(135deg, #27ae60, #1e8449);
+        }
+
+        .timeline-bar.campo {
+            background: linear-gradient(135deg, #e67e22, #d35400);
+        }
+
+        .timeline-bar.paraty {
+            background: linear-gradient(135deg, #9b59b6, #8e44ad);
+        }
+
+        .timeline-bar.ilha {
+            background: linear-gradient(135deg, #1abc9c, #16a085);
+        }
+
+        .timeline-bar .bar-emoji {
+            margin-right: 8px;
+            font-size: 1rem;
+        }
+
+        .timeline-bar .bar-days {
+            position: absolute;
+            right: 10px;
+            font-size: 0.7rem;
+            opacity: 0.8;
+        }
+
+        .timeline-transport {
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-size: 0.75rem;
+            color: #8b9a8e;
+            padding: 4px 10px;
+            background: rgba(255,255,255,0.05);
+            border-radius: 20px;
+            margin: 0 4px;
+            white-space: nowrap;
+        }
+
+        .timeline-transport.flight {
+            color: #3498db;
+            background: rgba(52, 152, 219, 0.15);
+        }
+
+        .timeline-transport.bus {
+            color: #e67e22;
+            background: rgba(230, 126, 34, 0.15);
+        }
+
+        .timeline-transport.boat {
+            color: #1abc9c;
+            background: rgba(26, 188, 156, 0.15);
+        }
+
+        /* Transport Grid */
+        .transport-grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(280px, 1fr));
+            gap: 16px;
+            margin-bottom: 20px;
+        }
+
+        .transport-card {
+            background: linear-gradient(145deg, rgba(255,255,255,0.04) 0%, rgba(255,255,255,0.01) 100%);
+            border-radius: 16px;
+            border: 1px solid rgba(255,255,255,0.06);
+            padding: 20px;
+            display: flex;
+            align-items: center;
+            gap: 16px;
+            transition: all 0.3s ease;
+        }
+
+        .transport-card:hover {
+            background: rgba(255,255,255,0.06);
+            transform: translateY(-2px);
+        }
+
+        .transport-icon {
+            font-size: 2rem;
+            width: 60px;
+            height: 60px;
+            background: rgba(255,255,255,0.05);
+            border-radius: 14px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+        }
+
+        .transport-info {
+            flex: 1;
+        }
+
+        .transport-route {
+            font-family: 'Playfair Display', serif;
+            font-size: 1.1rem;
+            font-weight: 700;
+            margin-bottom: 6px;
+        }
+
+        .transport-details {
+            display: flex;
+            gap: 16px;
+            margin-bottom: 4px;
+        }
+
+        .transport-duration, .transport-price {
+            font-size: 0.85rem;
+            color: #a8b5ab;
+        }
+
+        .transport-price {
+            color: #2ecc71;
+            font-weight: 600;
+        }
+
+        .transport-note {
+            font-size: 0.75rem;
+            color: #6b7c6e;
+        }
+
+        .transport-day {
+            background: rgba(0, 156, 59, 0.15);
+            color: #2ecc71;
+            padding: 6px 12px;
+            border-radius: 20px;
+            font-size: 0.75rem;
+            font-weight: 600;
+            white-space: nowrap;
+        }
+
+        /* Transport Summary */
+        .transport-summary {
+            display: flex;
+            justify-content: center;
+            gap: 40px;
+            padding: 20px;
+            background: linear-gradient(145deg, rgba(0, 156, 59, 0.1) 0%, rgba(0, 156, 59, 0.05) 100%);
+            border-radius: 16px;
+            border: 1px solid rgba(0, 156, 59, 0.2);
+            margin-bottom: 40px;
+        }
+
+        .summary-item {
+            text-align: center;
+        }
+
+        .summary-label {
+            display: block;
+            font-size: 0.75rem;
+            color: #6b7c6e;
+            text-transform: uppercase;
+            letter-spacing: 0.05em;
+            margin-bottom: 4px;
+        }
+
+        .summary-value {
+            font-family: 'Playfair Display', serif;
+            font-size: 1.4rem;
+            font-weight: 700;
+            color: #2ecc71;
+        }
+
+        @media (max-width: 768px) {
+            .transport-summary {
+                flex-direction: column;
+                gap: 16px;
+            }
+            
+            .transport-card {
+                flex-wrap: wrap;
+            }
+            
+            .transport-day {
+                width: 100%;
+                text-align: center;
+                margin-top: 10px;
+            }
+        }
+
+        /* Section Labels */
+        .cards-section-label {
+            font-size: 0.75rem;
+            text-transform: uppercase;
+            letter-spacing: 0.1em;
+            color: #4a5a4c;
+            margin: 30px 0 15px 0;
+            padding-bottom: 8px;
+            border-bottom: 1px solid rgba(255,255,255,0.06);
+        }
+
+        .cards-section-label:first-of-type {
+            margin-top: 0;
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <header>
+            <h1>🇧🇷 Brésil — Planificateur Trip 2025</h1>
+            <p class="subtitle">Coche les étapes pour construire ton itinéraire</p>
+        </header>
+
+        <!-- Top Section: Map + Stats -->
+        <div class="top-section">
+            <div class="map-container">
+                <div id="map"></div>
+                <div class="map-legend">
+                    <div class="legend-item">
+                        <div class="legend-line" style="background: #009c3b;"></div>
+                        <span>Itinéraire actif</span>
+                    </div>
+                    <div class="legend-item">
+                        <div class="legend-dot" style="background: #009c3b;"></div>
+                        <span>Étape principale</span>
+                    </div>
+                    <div class="legend-item">
+                        <div class="legend-dot" style="background: #e67e22;"></div>
+                        <span>Destination bonus</span>
+                    </div>
+                </div>
+            </div>
+
+            <div class="sidebar">
+                <!-- Stats Panel -->
+                <div class="panel">
+                    <div class="panel-header">
+                        <h2>📊 Résumé</h2>
+                        <span class="count" id="selected-count">5 étapes</span>
+                    </div>
+                    <div class="panel-content">
+                        <div class="stats-grid">
+                            <div class="stat-box">
+                                <div class="value" id="total-days">18-21</div>
+                                <div class="label">Jours</div>
+                            </div>
+                            <div class="stat-box">
+                                <div class="value" id="total-distance">~6,500</div>
+                                <div class="label">Km</div>
+                            </div>
+                            <div class="stat-box">
+                                <div class="value" id="total-flights">2</div>
+                                <div class="label">Vols</div>
+                            </div>
+                            <div class="stat-box">
+                                <div class="value" id="total-budget">€800-1k</div>
+                                <div class="label">Budget/pers</div>
+                            </div>
+                        </div>
+                        <button class="reset-btn" onclick="resetSelection()">
+                            <span>↺</span> Réinitialiser
+                        </button>
+                    </div>
+                </div>
+
+                <!-- Links Panel -->
+                <div class="panel">
+                    <div class="panel-header">
+                        <h2>🔗 Réservations</h2>
+                    </div>
+                    <div class="panel-content">
+                        <a href="https://www.getyourguide.com/fr-fr/fleuve-amazone-l82900/?durationRanges=6" target="_blank" class="link-item">
+                            <span class="icon">🌴</span>
+                            <div class="text">
+                                <h4>Amazon Gero Tours</h4>
+                                <p>Tour jungle 4-5 jours</p>
+                            </div>
+                            <span class="arrow">→</span>
+                        </a>
+                        <a href="https://www.workaway.info/en/host/718836581711" target="_blank" class="link-item">
+                            <span class="icon">🏡</span>
+                            <div class="text">
+                                <h4>Ferme Jatobá</h4>
+                                <p>Volontariat Workaway</p>
+                            </div>
+                            <span class="arrow">→</span>
+                        </a>
+                        <a href="https://www.google.com/travel/flights" target="_blank" class="link-item">
+                            <span class="icon">✈️</span>
+                            <div class="text">
+                                <h4>Google Flights</h4>
+                                <p>Comparer les vols</p>
+                            </div>
+                            <span class="arrow">→</span>
+                        </a>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- Destinations Cards Section -->
+        <h2 class="section-title">📍 Nos <span>étapes</span> <span class="hint">— clique pour ajouter/retirer</span></h2>
+        
+        <!-- Timeline Section -->
+        <h2 class="section-title">📅 <span>Timeline</span> — 19 jours</h2>
+        <div class="timeline-container">
+            <div class="timeline">
+                <!-- Day markers -->
+                <div class="timeline-header">
+                    <div class="day-markers" id="day-markers"></div>
+                </div>
+                <!-- Timeline bars -->
+                <div class="timeline-content" id="timeline-content"></div>
+            </div>
+        </div>
+
+        <!-- Transport Section -->
+        <h2 class="section-title">✈️ <span>Transports</span></h2>
+        <div class="transport-grid">
+            <div class="transport-card">
+                <div class="transport-icon">✈️</div>
+                <div class="transport-info">
+                    <div class="transport-route">Rio → Manaus</div>
+                    <div class="transport-details">
+                        <span class="transport-duration">🕐 3h</span>
+                        <span class="transport-price">💰 ~€150/pers</span>
+                    </div>
+                    <div class="transport-note">Vol direct GOL ou LATAM</div>
+                </div>
+                <div class="transport-day">Jour 5</div>
+            </div>
+            <div class="transport-card">
+                <div class="transport-icon">✈️</div>
+                <div class="transport-info">
+                    <div class="transport-route">Manaus → Campo Grande</div>
+                    <div class="transport-details">
+                        <span class="transport-duration">🕐 6h (1 escale)</span>
+                        <span class="transport-price">💰 ~€150/pers</span>
+                    </div>
+                    <div class="transport-note">Via São Paulo ou Brasília</div>
+                </div>
+                <div class="transport-day">Jour 10</div>
+            </div>
+            <div class="transport-card">
+                <div class="transport-icon">✈️</div>
+                <div class="transport-info">
+                    <div class="transport-route">Campo Grande → Paraty</div>
+                    <div class="transport-details">
+                        <span class="transport-duration">🕐 3h</span>
+                        <span class="transport-price">💰 ~€50/pers</span>
+                    </div>
+                    <div class="transport-note">Vol vers Rio/São Paulo + transfer</div>
+                </div>
+                <div class="transport-day">Jour 17</div>
+            </div>
+            <div class="transport-card">
+                <div class="transport-icon">⛴️</div>
+                <div class="transport-info">
+                    <div class="transport-route">Paraty → Ilha Grande → Rio</div>
+                    <div class="transport-details">
+                        <span class="transport-duration">🕐 4-5h total</span>
+                        <span class="transport-price">💰 ~€30/pers</span>
+                    </div>
+                    <div class="transport-note">Van + bateau + van</div>
+                </div>
+                <div class="transport-day">Jour 19-21</div>
+            </div>
+        </div>
+
+        <div class="transport-summary">
+            <div class="summary-item">
+                <span class="summary-label">Total transports</span>
+                <span class="summary-value">~€350/pers</span>
+            </div>
+            <div class="summary-item">
+                <span class="summary-label">Vols internes</span>
+                <span class="summary-value">3 vols</span>
+            </div>
+            <div class="summary-item">
+                <span class="summary-label">Temps de trajet</span>
+                <span class="summary-value">~16h</span>
+            </div>
+        </div>
+
+        <div class="cards-section-label">— Itinéraire principal —</div>
+        <div class="cards-grid" id="main-cards"></div>
+        
+        <div class="cards-section-label">— Destinations bonus —</div>
+        <div class="cards-grid" id="optional-cards"></div>
+
+        <footer>
+            Pierre & ami — Septembre 2025 — Budget €1000-1400/personne
+        </footer>
+    </div>
+
+    <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+    <script>
+        // Destinations data with updated images
+        const destinations = [
+            {
+                id: 'rio',
+                name: "Rio de Janeiro",
+                coords: [-22.9068, -43.1729],
+                desc: "Arrivée et départ de notre aventure. La cidade maravilhosa avec ses plages mythiques.",
+                duration: "4-5",
+                order: 1,
+                type: "main",
+                image: "https://images.unsplash.com/photo-1483729558449-99ef09a8c325?w=600&q=80",
+                highlights: ["🗿 Christ Rédempteur", "🏖️ Copacabana", "🚡 Pain de Sucre"],
+                selected: true,
+                fixed: true
+            },
+            {
+                id: 'manaus',
+                name: "Manaus — Amazonie",
+                coords: [-3.1190, -60.0217],
+                desc: "Immersion totale dans la jungle amazonienne. Survival tour avec nuits en hamac.",
+                duration: "4-5",
+                order: 2,
+                type: "main",
+                image: "https://images.ctfassets.net/bth3mlrehms2/29dwBOkp64BMkuFg3FrfGO/fa73baf78d65802c7dcc931e08bb48d4/Brazil-14_Day_Roundtrip-3.jpg",
+                highlights: ["🐊 Caïmans", "🐬 Dauphins roses", "🏕️ Camping jungle"],
+                selected: true
+            },
+            {
+                id: 'campo',
+                name: "Ferme Jatobá",
+                coords: [-20.4697, -54.6201],
+                desc: "Volontariat dans une ferme bio. Production de cachaça, jardinage et vie à la campagne.",
+                duration: "6-7",
+                order: 3,
+                type: "main",
+                image: "https://images.unsplash.com/photo-1500595046743-cd271d694d30?w=600&q=80",
+                highlights: ["🌿 Ferme bio", "🍹 Cachaça", "🐄 Animaux"],
+                selected: true
+            },
+            {
+                id: 'paraty',
+                name: "Paraty",
+                coords: [-23.2178, -44.7131],
+                desc: "Centre colonial magnifique, bateau avec pêcheurs locaux, kayak dans la baie.",
+                duration: "2",
+                order: 4,
+                type: "main",
+                image: "https://encrypted-tbn0.gstatic.com/licensed-image?q=tbn:ANd9GcRfW1dyyf8J8lVrD7AhUfBOuy6Ls9kCCVvFMV_0b8zn1ik-i-5ODlT0kwHPVuxiAgh6MyRzxrsAQyNc_ee0up0c6Omb&s=19",
+                highlights: ["🏛️ Colonial", "🛶 Kayak", "🍹 Cachaça"],
+                selected: true
+            },
+            {
+                id: 'ilha',
+                name: "Ilha Grande",
+                coords: [-23.1526, -44.2310],
+                desc: "Île paradisiaque avec plages désertes, snorkeling et randonnée Lopes Mendes.",
+                duration: "1-2",
+                order: 5,
+                type: "main",
+                image: "https://i0.wp.com/discoverbrasil.eu/wp-content/uploads/2024/07/AD_Aventureiro-_2.png?fit=1080%2C566&ssl=1",
+                highlights: ["🏝️ Plages", "🤿 Snorkeling", "🥾 Rando"],
+                selected: true
+            },
+            {
+                id: 'iguacu',
+                name: "Iguaçu Falls",
+                coords: [-25.6953, -54.4367],
+                desc: "Les chutes les plus spectaculaires du monde. 275 cascades sur 2,7 km à la frontière Argentine.",
+                duration: "2-3",
+                order: 6,
+                type: "optional",
+                image: "https://encrypted-tbn0.gstatic.com/images?q=tbn:ANd9GcT79VYtzTXPJWjmCeZ48D2mrAhekT-NSiDVig&s",
+                highlights: ["💧 275 chutes", "🦜 Toucans", "🌈 Arc-en-ciel"],
+                selected: false
+            },
+            {
+                id: 'lencois',
+                name: "Lençóis Maranhenses",
+                coords: [-2.4833, -43.1167],
+                desc: "Paysage lunaire de dunes blanches et lagunes turquoise. Un des sites les plus surréalistes.",
+                duration: "3-4",
+                order: 7,
+                type: "optional",
+                image: "https://cdn.getyourguide.com/img/location/5cbec2b445ac9.jpeg/99.jpg",
+                highlights: ["🏜️ Dunes", "💎 Lagunes", "📸 Incroyable"],
+                selected: false
+            }
+        ];
+
+        // Initialize map
+        const map = L.map('map', {
+            center: [-12, -52],
+            zoom: 4,
+            zoomControl: true
+        });
+
+        L.tileLayer('https://{s}.basemaps.cartocdn.com/dark_all/{z}/{x}/{y}{r}.png', {
+            attribution: '© OpenStreetMap © CARTO',
+            subdomains: 'abcd',
+            maxZoom: 19
+        }).addTo(map);
+
+        let markers = {};
+        let routeLine = null;
+
+        // Create marker icon
+        function createMarkerIcon(order, type, selected) {
+            const bgGradient = type === 'main' 
+                ? 'linear-gradient(135deg, #009c3b, #006400)' 
+                : 'linear-gradient(135deg, #e67e22, #d35400)';
+            
+            const opacity = selected ? 1 : 0.35;
+            
+            return L.divIcon({
+                className: 'custom-marker',
+                html: `<div style="
+                    width: 34px;
+                    height: 34px;
+                    background: ${bgGradient};
+                    border-radius: 50% 50% 50% 0;
+                    transform: rotate(-45deg);
+                    display: flex;
+                    align-items: center;
+                    justify-content: center;
+                    box-shadow: 0 4px 15px rgba(0,0,0,0.4);
+                    border: 3px solid rgba(255,255,255,0.9);
+                    opacity: ${opacity};
+                    transition: opacity 0.3s ease;
+                ">
+                    <span style="
+                        transform: rotate(45deg);
+                        font-family: 'DM Sans', sans-serif;
+                        font-weight: 700;
+                        font-size: 12px;
+                        color: white;
+                    ">${type === 'main' ? order : '+'}</span>
+                </div>`,
+                iconSize: [34, 34],
+                iconAnchor: [17, 34],
+                popupAnchor: [0, -34]
+            });
+        }
+
+        // Initialize markers
+        function initMarkers() {
+            destinations.forEach(dest => {
+                const marker = L.marker(dest.coords, {
+                    icon: createMarkerIcon(dest.order, dest.type, dest.selected)
+                }).addTo(map);
+
+                const orderClass = dest.type === 'optional' ? 'optional' : '';
+                marker.bindPopup(`
+                    <img src="${dest.image}" alt="${dest.name}" class="popup-image">
+                    <div class="popup-body">
+                        <div class="popup-title">
+                            <span class="popup-order ${orderClass}">${dest.type === 'main' ? dest.order : '+'}</span>
+                            ${dest.name}
+                        </div>
+                        <div class="popup-desc">${dest.desc}</div>
+                    </div>
+                `, { maxWidth: 260 });
+
+                markers[dest.id] = marker;
+            });
+        }
+
+        // Update route
+        function updateRoute() {
+            if (routeLine) {
+                map.removeLayer(routeLine);
+            }
+
+            const selected = destinations
+                .filter(d => d.selected)
+                .sort((a, b) => {
+                    if (a.id === 'rio') return -1;
+                    if (b.id === 'rio') return 1;
+                    if (a.type !== b.type) return a.type === 'main' ? -1 : 1;
+                    return a.order - b.order;
+                });
+
+            if (selected.length < 2) return;
+
+            const routeCoords = selected.map(d => d.coords);
+            
+            const rio = destinations.find(d => d.id === 'rio');
+            if (rio && rio.selected) {
+                routeCoords.push(rio.coords);
+            }
+
+            routeLine = L.polyline(routeCoords, {
+                color: '#009c3b',
+                weight: 3,
+                opacity: 0.85,
+                dashArray: '12, 8',
+                lineCap: 'round'
+            }).addTo(map);
+
+            if (selected.length > 0) {
+                const bounds = selected.map(d => d.coords);
+                map.fitBounds(bounds, { padding: [50, 50] });
+            }
+        }
+
+        // Update marker
+        function updateMarker(dest) {
+            const marker = markers[dest.id];
+            marker.setIcon(createMarkerIcon(dest.order, dest.type, dest.selected));
+        }
+
+        // Toggle destination
+        function toggleDestination(id) {
+            const dest = destinations.find(d => d.id === id);
+            if (!dest || dest.fixed) return;
+
+            dest.selected = !dest.selected;
+            updateMarker(dest);
+            updateRoute();
+            renderCards();
+            updateStats();
+        }
+
+        // Render cards
+        function renderCards() {
+            const mainContainer = document.getElementById('main-cards');
+            const optionalContainer = document.getElementById('optional-cards');
+
+            mainContainer.innerHTML = '';
+            optionalContainer.innerHTML = '';
+
+            destinations.forEach(dest => {
+                const card = document.createElement('div');
+                card.className = `destination-card ${dest.selected ? 'selected' : 'unselected'} ${dest.type === 'optional' ? 'optional' : ''} ${dest.fixed ? 'fixed' : ''}`;
+                if (!dest.fixed) {
+                    card.onclick = () => toggleDestination(dest.id);
+                }
+
+                const highlightsHtml = dest.highlights.map(h => `<span class="highlight-tag">${h}</span>`).join('');
+
+                card.innerHTML = `
+                    <div class="card-image">
+                        <img src="${dest.image}" alt="${dest.name}">
+                        <div class="card-badge ${dest.type === 'main' ? 'badge-green' : 'badge-orange'}">
+                            ${dest.type === 'main' ? dest.order : '+'}
+                        </div>
+                        <div class="card-checkbox">
+                            <svg viewBox="0 0 24 24"><polyline points="20 6 9 17 4 12"></polyline></svg>
+                        </div>
+                        <div class="card-duration">${dest.duration} jours</div>
+                        ${dest.fixed ? '<div class="fixed-badge">🔒 Départ/Arrivée</div>' : ''}
+                    </div>
+                    <div class="card-content">
+                        <h3>${dest.name}</h3>
+                        <p>${dest.desc}</p>
+                        <div class="card-highlights">${highlightsHtml}</div>
+                    </div>
+                `;
+
+                if (dest.type === 'main') {
+                    mainContainer.appendChild(card);
+                } else {
+                    optionalContainer.appendChild(card);
+                }
+            });
+
+            const selectedCount = destinations.filter(d => d.selected).length;
+            document.getElementById('selected-count').textContent = `${selectedCount} étape${selectedCount > 1 ? 's' : ''}`;
+        }
+
+        // Update stats
+        function updateStats() {
+            const selected = destinations.filter(d => d.selected);
+            
+            let minDays = 0, maxDays = 0;
+            selected.forEach(d => {
+                const parts = d.duration.split('-');
+                minDays += parseInt(parts[0]);
+                maxDays += parseInt(parts[parts.length - 1]);
+            });
+            document.getElementById('total-days').textContent = minDays === maxDays ? minDays : `${minDays}-${maxDays}`;
+
+            let distance = 0;
+            if (selected.find(d => d.id === 'rio') && selected.find(d => d.id === 'manaus')) distance += 2850;
+            if (selected.find(d => d.id === 'manaus') && selected.find(d => d.id === 'campo')) distance += 2020;
+            if (selected.find(d => d.id === 'campo') && selected.find(d => d.id === 'paraty')) distance += 950;
+            if (selected.find(d => d.id === 'paraty') && selected.find(d => d.id === 'ilha')) distance += 50;
+            if (selected.find(d => d.id === 'ilha') && selected.find(d => d.id === 'rio')) distance += 150;
+            if (selected.find(d => d.id === 'iguacu')) distance += 1200;
+            if (selected.find(d => d.id === 'lencois')) distance += 2100;
+
+            document.getElementById('total-distance').textContent = `~${Math.round(distance / 100) * 100}`;
+
+            let flights = 0;
+            if (selected.find(d => d.id === 'manaus')) flights++;
+            if (selected.find(d => d.id === 'campo') && selected.find(d => d.id === 'manaus')) flights++;
+            if (selected.find(d => d.id === 'lencois')) flights++;
+            if (selected.find(d => d.id === 'iguacu') && !selected.find(d => d.id === 'campo')) flights++;
+            document.getElementById('total-flights').textContent = flights;
+
+            let minBudget = 1000, maxBudget = 1400;
+            if (selected.find(d => d.id === 'iguacu')) { minBudget += 200; maxBudget += 300; }
+            if (selected.find(d => d.id === 'lencois')) { minBudget += 250; maxBudget += 400; }
+
+            const formatBudget = (val) => val >= 1000 ? `${(val/1000).toFixed(1)}k` : val;
+            document.getElementById('total-budget').textContent = `€${formatBudget(minBudget)}-${formatBudget(maxBudget)}`;
+        }
+
+        // Reset
+        function resetSelection() {
+            destinations.forEach(dest => {
+                dest.selected = dest.type === 'main';
+                updateMarker(dest);
+            });
+            updateRoute();
+            renderCards();
+            updateStats();
+        }
+
+        // Initialize
+        initMarkers();
+        renderCards();
+        renderTimeline();
+        updateRoute();
+        updateStats();
+
+        // Render Timeline
+        function renderTimeline() {
+            const dayMarkersContainer = document.getElementById('day-markers');
+            const timelineContent = document.getElementById('timeline-content');
+            
+            // Create day markers (1-21)
+            dayMarkersContainer.innerHTML = '';
+            for (let i = 1; i <= 21; i++) {
+                const marker = document.createElement('div');
+                marker.className = 'day-marker' + ([1, 5, 10, 17, 19, 21].includes(i) ? ' highlight' : '');
+                marker.textContent = `J${i}`;
+                dayMarkersContainer.appendChild(marker);
+            }
+            
+            // Timeline data
+            const timelineData = [
+                { id: 'rio1', label: '🏖️ Rio', start: 1, end: 4, class: 'rio', days: '4 jours' },
+                { type: 'transport', label: '✈️ 3h €150', class: 'flight', pos: 4.5 },
+                { id: 'manaus', label: '🌴 Amazonie', start: 5, end: 9, class: 'manaus', days: '5 jours' },
+                { type: 'transport', label: '✈️ 6h €150', class: 'flight', pos: 9.5 },
+                { id: 'campo', label: '🏡 Ferme Jatobá', start: 10, end: 16, class: 'campo', days: '7 jours' },
+                { type: 'transport', label: '✈️ 3h €50', class: 'flight', pos: 16.5 },
+                { id: 'paraty', label: '🏛️ Paraty', start: 17, end: 18, class: 'paraty', days: '2 jours' },
+                { type: 'transport', label: '⛴️', class: 'boat', pos: 18.3 },
+                { id: 'ilha', label: '🏝️ Ilha Grande', start: 19, end: 20, class: 'ilha', days: '2 jours' },
+                { type: 'transport', label: '⛴️🚐', class: 'boat', pos: 20.3 },
+                { id: 'rio2', label: '✈️ Rio Départ', start: 21, end: 21, class: 'rio', days: '1 jour' },
+            ];
+            
+            // Single row timeline
+            timelineContent.innerHTML = '';
+            const row = document.createElement('div');
+            row.className = 'timeline-row';
+            row.style.position = 'relative';
+            row.style.height = '60px';
+            
+            timelineData.forEach(item => {
+                if (item.type === 'transport') {
+                    // Transport marker
+                    const transport = document.createElement('div');
+                    transport.className = `timeline-transport ${item.class}`;
+                    transport.textContent = item.label;
+                    transport.style.position = 'absolute';
+                    transport.style.left = `calc(${(item.pos - 1) / 21 * 100}% - 25px)`;
+                    transport.style.top = '50%';
+                    transport.style.transform = 'translateY(-50%)';
+                    transport.style.zIndex = '10';
+                    row.appendChild(transport);
+                } else {
+                    // Destination bar
+                    const bar = document.createElement('div');
+                    bar.className = `timeline-bar ${item.class}`;
+                    const width = ((item.end - item.start + 1) / 21) * 100;
+                    const left = ((item.start - 1) / 21) * 100;
+                    bar.style.position = 'absolute';
+                    bar.style.left = `${left}%`;
+                    bar.style.width = `${width}%`;
+                    bar.innerHTML = `<span class="bar-emoji">${item.label.split(' ')[0]}</span>${item.label.split(' ').slice(1).join(' ')}<span class="bar-days">${item.days}</span>`;
+                    row.appendChild(bar);
+                }
+            });
+            
+            timelineContent.appendChild(row);
+        }
+    </script>
+</body>
+</html>
